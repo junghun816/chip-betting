@@ -166,7 +166,7 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
     if (!drag) return;
     setDrag(null);
     if (!commit || drag.angle === playerOf(game, drag.id).seatAngle) return;
-    if (!seatsFit(withDrag(drag), size.w, size.h)) return setToast('이쪽은 자리가 꽉 찼어요.');
+    if (!seatsFit(withDrag(drag), size.w, size.h)) return setToast('자리가 꽉 찼습니다');
     try {
       // 보이는 위치 그대로 저장해야 보이는 순서와 배팅 순서가 같다.
       const shown = seatPositions(withDrag(drag), size.w, size.h);
@@ -193,7 +193,7 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
     if (phase === 'roundEnd') {
       return (
         <Panel title={`${h!.round}라운드 끝`} info={<>팟 <b>{won(potTotal(h!))}</b></>}>
-          <p>다음 보스는 <b>{nameOf(ui.lead!)}</b><br />바뀌었으면 자리를 누르세요</p>
+          <p>다음 보스 <b>{nameOf(ui.lead!)}</b></p>
           <div className="row"><button className="key main" onClick={() => onChange(nextRound(game, ui.lead!))}>다음 라운드</button></div>
           <div className="row two one"><button className="key" onClick={() => onChange(goShowdown(game))}>승부 보기</button></div>
         </Panel>
@@ -204,11 +204,10 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
       const label = pots.length === 1 ? '팟' : potIndex === 0 ? '메인팟' : `사이드팟 ${potIndex}`;
       const more = ui.marked.length - 1;
       return (
-        <Panel title="누가 이겼나요?" info={<>{label} <b>{won(pots[potIndex].amount)}</b></>}>
-          <p>이긴 사람의 자리를 누르세요<br />비겼으면 여러 명을 누르세요</p>
+        <Panel title="승자 선택" info={<>{label} <b>{won(pots[potIndex].amount)}</b></>}>
           <div className="row">
             <button className="key main" disabled={more < 0} onClick={confirmWinners}>
-              {more < 0 ? '승자 선택' : `${nameOf(ui.marked[0])}${more ? ` 외 ${more}명` : ''} 승리`}
+              {more < 0 ? '승리' : `${nameOf(ui.marked[0])}${more ? ` 외 ${more}명` : ''} 승리`}
             </button>
           </div>
         </Panel>
@@ -218,12 +217,10 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
     if (phase === 'settled') {
       return (
         <Panel title={result ? `${h!.no}번째 판 결과` : '무효로 한 판'} info={result && <>팟 <b>{won(result.pot)}</b></>}>
-          {result ? (
+          {result && (
             <p className="result">
               {result.winners.slice(0, 3).map((id) => <span key={id}><b>{nameOf(id)}</b> {signed(result.delta[id])}</span>)}
             </p>
-          ) : (
-            <p>낸 칩은 모두 돌려줬어요</p>
           )}
           <div className="row"><button className="key main" onClick={() => setUi({ ...ui, picking: true })}>다음 판</button></div>
         </Panel>
@@ -232,8 +229,7 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
 
     if (canPlay(game).length < 2) {
       return (
-        <Panel title="혼자 남았어요">
-          <p>메뉴에서 칩을 추가하거나<br />게임을 끝내세요</p>
+        <Panel title="게임 종료">
           <div className="row"><button className="key main" onClick={() => setMenu(true)}>메뉴 열기</button></div>
         </Panel>
       );
@@ -247,7 +243,7 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
       );
     };
     return (
-      <Panel title="선 정하기" info={ui.first ? <>선 <b>{nameOf(ui.first)}</b></> : '선이 될 자리를 누르세요'}>
+      <Panel title="선 정하기" info={<>선 <b>{ui.first ? nameOf(ui.first) : '–'}</b></>}>
         <div className="row three">
           {choose('winner', '이긴 사람')}
           {choose('next', '다음 사람')}
@@ -258,7 +254,6 @@ export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, 
             {(h?.no ?? 0) + 1}번째 판 시작
           </button>
         </div>
-        <p>누르면 선, 꾹 눌러 끌면 자리 이동</p>
       </Panel>
     );
   };

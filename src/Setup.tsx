@@ -99,7 +99,6 @@ export default function Setup({ onBack, onStart, replacing }: Props) {
 
       <section>
         <h2>사람</h2>
-        <p className="hint">자리는 게임판에서 이름을 꾹 눌러 옮길 수 있어요.</p>
         <ol className="people">
           {c.names.map((name, i) => (
             <li key={i}>
@@ -117,12 +116,10 @@ export default function Setup({ onBack, onStart, replacing }: Props) {
       <section>
         <h2>진행 방향</h2>
         <Choice label="배팅 순서" value={c.direction} options={[['cw', '시계방향'], ['ccw', '반시계방향']]} onChange={(v) => patch({ direction: v })} />
-        <p className="hint">게임을 시작하면 바꿀 수 없어요.</p>
       </section>
 
       <div className="stack">
-        <p className="hint">폰의 화면 자동 회전을 끄고, 책상 가운데에 눕혀 두세요.</p>
-        {replacing && <p className="hint">시작하면 하던 게임은 지워져요.</p>}
+        {replacing && <p className="hint">하던 게임은 지워집니다</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn primary" onClick={start}>게임 시작</button>
       </div>

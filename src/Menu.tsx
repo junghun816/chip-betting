@@ -23,60 +23,50 @@ export default function Menu({ game, onClose, onChange, onEnd, onHome }: Props) 
         <button className="btn quiet small" onClick={onClose}>닫기</button>
       </header>
 
-      <section>
+      {free && <section>
         <h2>칩 추가</h2>
-        {free ? (
-          <>
-            <div className="segments wrap">
-              {game.players.map((p) => (
-                <button key={p.id} aria-pressed={who === p.id} onClick={() => setWho(p.id)}>{p.name}</button>
-              ))}
-            </div>
-            <div className="pair">
-              <input aria-label="추가할 칩" inputMode="numeric" placeholder="추가할 칩" value={amount ? won(amount) : ''} onChange={(e) => setAmount(toNumber(e.target.value))} />
-              <button
-                className="btn small"
-                disabled={!who || !amount}
-                onClick={() => {
-                  onChange(addChips(game, who!, amount));
-                  onClose();
-                }}
-              >
-                추가
-              </button>
-            </div>
-          </>
-        ) : (
-          <p className="hint">판이 끝난 뒤에 추가할 수 있어요.</p>
-        )}
-      </section>
+        <div className="segments wrap">
+          {game.players.map((p) => (
+            <button key={p.id} aria-pressed={who === p.id} onClick={() => setWho(p.id)}>{p.name}</button>
+          ))}
+        </div>
+        <div className="pair">
+          <input aria-label="추가할 칩" inputMode="numeric" placeholder="추가할 칩" value={amount ? won(amount) : ''} onChange={(e) => setAmount(toNumber(e.target.value))} />
+          <button
+            className="btn small"
+            disabled={!who || !amount}
+            onClick={() => {
+              onChange(addChips(game, who!, amount));
+              onClose();
+            }}
+          >
+            추가
+          </button>
+        </div>
+      </section>}
 
-      <section>
+      {game.records.length > 0 && <section>
         <h2>판 기록</h2>
-        {game.records.length ? (
-          <ol className="rows">
-            {[...game.records].reverse().map((r) => (
-              <li key={r.no}>
-                <span><b>{r.no}번째 판</b><small>팟 {won(r.pot)}</small></span>
-                <span className="wins">
-                  {r.winners.map((id) => (
-                    <span key={id}>{playerOf(game, id).name} <strong className={tone(r.delta[id])}>{signed(r.delta[id])}</strong></span>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ol>
-        ) : (
-          <p className="hint">아직 끝난 판이 없어요.</p>
-        )}
-      </section>
+        <ol className="rows">
+          {[...game.records].reverse().map((r) => (
+            <li key={r.no}>
+              <span><b>{r.no}번째 판</b><small>팟 {won(r.pot)}</small></span>
+              <span className="wins">
+                {r.winners.map((id) => (
+                  <span key={id}>{playerOf(game, id).name} <strong className={tone(r.delta[id])}>{signed(r.delta[id])}</strong></span>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>}
 
       <section className="stack">
-        <button className="btn" onClick={onHome}>처음 화면으로<small>게임은 저장돼요</small></button>
+        <button className="btn" onClick={onHome}>처음 화면으로</button>
         {sure ? (
           <>
-            <p className="hint">{free ? '게임을 끝내고 결과를 볼까요?' : '진행 중인 판은 무효가 되고, 낸 칩은 돌려줘요.'}</p>
-            <button className="btn danger" onClick={() => onEnd(voidHand(game))}>네, 끝낼게요</button>
+            {!free && <p className="hint">진행 중인 판은 무효가 됩니다</p>}
+            <button className="btn danger" onClick={() => onEnd(voidHand(game))}>정말 끝내기</button>
           </>
         ) : (
           <button className="btn danger" onClick={() => setSure(true)}>게임 끝내기</button>

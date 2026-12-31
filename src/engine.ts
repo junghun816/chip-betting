@@ -362,7 +362,7 @@ export function moveSeats(g: Game, angles: number[]): Game {
   if (!betweenHands(g)) {
     const at = players.findIndex((p) => p.id === g.players[0].id);
     const same = g.players.every((p, i) => players[(at + i) % players.length].id === p.id);
-    check(same, '순서를 바꾸는 이동은 판이 끝난 뒤에 돼요.');
+    check(same, '판이 끝난 뒤 옮길 수 있습니다');
   }
   return { ...g, players };
 }

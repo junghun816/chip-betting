@@ -8,13 +8,13 @@ export default function Results({ game, onResume, onHome, onNew }: Props) {
   return (
     <main className="page">
       <h1>최종 결과</h1>
-      <p className="lead">{game.records.length}판을 했어요.</p>
+      <p className="lead">{game.records.length}판</p>
       <ol className="rows">
         {rows.map((p) => (
           <li key={p.id}>
             <span>
               <b>{p.name}</b>
-              <small>받은 칩 {won(p.bought)} → 남은 칩 {won(p.chips)}</small>
+              <small>{won(p.bought)} → {won(p.chips)}</small>
             </span>
             <strong className={tone(p.net)}>{signed(p.net)}</strong>
           </li>

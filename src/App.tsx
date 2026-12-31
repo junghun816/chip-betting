@@ -55,16 +55,13 @@ export default function App() {
     <main className="page home">
       <div className="home-chip" aria-hidden="true" />
       <h1>칩판</h1>
-      <p className="lead">카드만 챙기세요. 칩은 폰에 있어요.</p>
       <div className="stack">
         {playing && <button className="btn primary" onClick={() => setView('game')}>하던 게임 이어하기</button>}
         <button className={`btn ${playing ? '' : 'primary'}`} onClick={() => setView('setup')}>
           혼자서
-          <small>폰 하나를 가운데 두고</small>
         </button>
         <button className="btn" disabled>
           다같이
-          <small>준비 중이에요</small>
         </button>
         {saved?.ended && <button className="btn quiet" onClick={() => setView('game')}>지난 게임 결과</button>}
       </div>
