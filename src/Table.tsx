@@ -1,20 +1,21 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import {
-  act, canPlay, computePots, goShowdown, nextRound, optionsFor, orderAfter, pickFirst, playerOf, potTotal, settle,
+  act, canPlay, computePots, goShowdown, moveSeats, nextRound, optionsFor, orderAfter, pickFirst, playerOf, potTotal, settle,
   startHand, type Action, type FirstMethod, type Game, type Options, type QuickKey,
 } from './engine';
 import { signed, tone, won } from './format';
 import Menu from './Menu';
-import { seatPositions, turnTo } from './seats';
+import { angleAt, seatPositions, seatsFit, turnTo } from './seats';
 
 const QUICK_NAMES: Record<QuickKey, string> = { min: '삥', double: '따당', quarter: '쿼터', half: '하프', full: '풀' };
-const SEAT_INSET = 27;
+const HOLD_MS = 250;
 const TURN_MS = 400;
 
 export type TableProps = {
   game: Game;
   canUndo: boolean;
   onChange: (g: Game) => void;
+  onMove: (g: Game) => void;
   onUndo: () => void;
   onEnd: (g: Game) => void;
   onHome: () => void;
@@ -84,7 +85,7 @@ function useWakeLock() {
   }, []);
 }
 
-export default function Table({ game, canUndo, onChange, onUndo, onEnd, onHome }: TableProps) {
+export default function Table({ game, canUndo, onChange, onMove, onUndo, onEnd, onHome }: TableProps) {
   useWakeLock();
   const [ref, size] = useSize();
   const [menu, setMenu] = useState(false);
@@ -125,6 +126,54 @@ export default function Table({ game, canUndo, onChange, onUndo, onEnd, onHome }
     if (phase === 'pick') setUi({ ...ui, first: id, method: 'manual' });
     else if (phase === 'roundEnd') setUi({ ...ui, lead: id });
     else setUi({ ...ui, marked: ui.marked.includes(id) ? ui.marked.filter((x) => x !== id) : [...ui.marked, id] });
+  };
+
+  // 이름표를 꾹 누르면 들고, 끌면 가장자리를 따라 움직인다.
+  const [drag, setDrag] = useState<{ id: string; angle: number } | null>(null);
+  const [toast, setToast] = useState('');
+  const press = useRef({ timer: 0, x: 0, y: 0, tap: false });
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 2500);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => () => clearTimeout(press.current.timer), []);
+
+  const withDrag = (d: typeof drag) => game.players.map((p) => (p.id === d?.id ? d.angle : p.seatAngle));
+  const holdSeat = (id: string, e: PointerEvent<HTMLButtonElement>) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    clearTimeout(press.current.timer);
+    const timer = window.setTimeout(() => {
+      press.current.tap = false;
+      navigator.vibrate?.(15);
+      setDrag({ id, angle: playerOf(game, id).seatAngle });
+    }, HOLD_MS);
+    press.current = { timer, x: e.clientX, y: e.clientY, tap: true };
+  };
+  const dragSeat = (id: string, e: PointerEvent) => {
+    const s = press.current;
+    if (drag) {
+      const box = ref.current!.getBoundingClientRect();
+      setDrag({ id, angle: angleAt(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2) });
+    } else if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 12) {
+      clearTimeout(s.timer);
+      s.tap = false;
+    }
+  };
+  const dropSeat = (commit: boolean) => {
+    clearTimeout(press.current.timer);
+    if (!drag) return;
+    setDrag(null);
+    if (!commit || drag.angle === playerOf(game, drag.id).seatAngle) return;
+    if (!seatsFit(withDrag(drag), size.w, size.h)) return setToast('이쪽은 자리가 꽉 찼어요.');
+    try {
+      // 보이는 위치 그대로 저장해야 보이는 순서와 배팅 순서가 같다.
+      const shown = seatPositions(withDrag(drag), size.w, size.h);
+      onMove(moveSeats(game, shown.map((p) => angleAt(p.x, p.y))));
+    } catch (err) {
+      setToast((err as Error).message);
+    }
   };
 
   const confirmWinners = () => {
@@ -209,13 +258,13 @@ export default function Table({ game, canUndo, onChange, onUndo, onEnd, onHome }
             {(h?.no ?? 0) + 1}번째 판 시작
           </button>
         </div>
-        <p>자리를 눌러 직접 정해도 돼요</p>
+        <p>누르면 선, 꾹 눌러 끌면 자리 이동</p>
       </Panel>
     );
   };
 
   const d = Math.max(200, Math.min(size.w, size.h, 560) - 104);
-  const seats = seatPositions(game.table, game.players.map((p) => p.seatAngle), size.w, size.h, SEAT_INSET);
+  const seats = seatPositions(withDrag(drag), size.w, size.h);
 
   return (
     <main className="table">
@@ -229,14 +278,27 @@ export default function Table({ game, canUndo, onChange, onUndo, onEnd, onHome }
               const boss = phase === 'pick' ? null : phase === 'betting' ? h!.roundFirstId : h!.firstPlayerId;
               const delta = phase === 'settled' ? result?.delta[p.id] : 0;
               const can = selectable(p.id);
-              const cls = ['seat', phase === 'betting' && h!.turnPlayerId === p.id && 'turn', out && 'out', can && 'can', selected(p.id) && 'on'];
+              const cls = ['seat', phase === 'betting' && h!.turnPlayerId === p.id && 'turn', out && 'out', can && 'can', selected(p.id) && 'on', drag?.id === p.id && 'drag'];
               return (
                 <button
                   key={p.id}
                   className={cls.filter(Boolean).join(' ')}
-                  disabled={!can}
+                  aria-disabled={!can}
                   aria-pressed={can ? selected(p.id) : undefined}
-                  onClick={() => tapSeat(p.id)}
+                  onPointerDown={(e) => holdSeat(p.id, e)}
+                  onPointerMove={(e) => dragSeat(p.id, e)}
+                  onPointerUp={() => {
+                    // 끌고 난 직후에는 브라우저가 click을 빼먹기도 해서 손을 뗄 때 직접 판정한다.
+                    if (press.current.tap && can) tapSeat(p.id);
+                    press.current.tap = false;
+                    dropSeat(true);
+                  }}
+                  onPointerCancel={() => dropSeat(false)}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    // 키보드와 화면 낭독기로 누른 경우
+                    if (e.detail === 0 && can) tapSeat(p.id);
+                  }}
                   style={{ transform: `translate(-50%, -50%) translate(${seats[i].x}px, ${seats[i].y}px) rotate(${seats[i].rotate}deg)` }}
                 >
                   <span className="seat-name">
@@ -261,6 +323,7 @@ export default function Table({ game, canUndo, onChange, onUndo, onEnd, onHome }
             </div>
           </>
         )}
+        {toast && <div className="toast" role="status">{toast}</div>}
         <button className="corner left" disabled={!canUndo || locked} onClick={onUndo}>되돌리기</button>
         <button className="corner right" onClick={() => setMenu(true)}>메뉴</button>
       </div>

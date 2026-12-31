@@ -1,17 +1,15 @@
 import { useEffect, useState } from 'react';
 import { createGame, type Game } from './engine';
 import { toNumber, won } from './format';
-import { defaultSides, SIDE_MAX, SIDE_NAMES, seatAngles, seatPositions } from './seats';
+import { evenAngles } from './seats';
 import { loadSetup, saveSetup, type SetupConfig } from './storage';
 
 const DEFAULTS: SetupConfig = {
   names: ['', '', '', ''],
   chips: [10000, 10000, 10000, 10000],
-  sides: defaultSides(4),
   sameChips: true,
   ante: 100,
   unit: 100,
-  table: 'round',
   direction: 'cw',
 };
 
@@ -56,34 +54,18 @@ export default function Setup({ onBack, onStart, replacing }: Props) {
 
   const resize = (count: number) => {
     const grow = <T,>(list: T[], v: T) => Array.from({ length: count }, (_, i) => list[i] ?? v);
-    patch({ names: grow(c.names, ''), chips: grow(c.chips, c.chips[0]), sides: defaultSides(count) });
+    patch({ names: grow(c.names, ''), chips: grow(c.chips, c.chips[0]), angles: undefined });
   };
-  // 자리는 그대로 두고 앉은 사람만 바꾼다.
-  const swap = (i: number, k: number) => {
-    const sw = <T,>(list: T[]) => list.map((x, at) => (at === i ? list[k] : at === k ? list[i] : x));
-    patch({ names: sw(c.names), chips: sw(c.chips) });
-  };
-  const setSide = (i: number, side: number) => {
-    const order = c.names
-      .map((_, k) => ({ k, side: k === i ? side : c.sides[k] }))
-      .sort((a, b) => a.side - b.side || a.k - b.k);
-    patch({ names: order.map((o) => c.names[o.k]), chips: order.map((o) => c.chips[o.k]), sides: order.map((o) => o.side) });
-  };
-
-  const angles = seatAngles(c.table, n, c.sides);
-  const preview = seatPositions(c.table, angles, 300, 230, 14);
 
   const start = () => {
     try {
       const names = c.names.map((_, i) => nameOf(i));
       if (new Set(names).size < n) throw new Error('같은 이름이 있어요. 구분되게 바꿔 주세요.');
-      const full = SIDE_MAX.findIndex((max, s) => c.table === 'square' && c.sides.filter((x) => x === s).length > max);
-      if (full >= 0) throw new Error(`${SIDE_NAMES[full]}에는 ${SIDE_MAX[full]}명까지 앉을 수 있어요.`);
+      const angles = c.angles?.length === n ? c.angles : evenAngles(n);
       onStart(
         createGame({
           mode: 'solo',
           hostId: null,
-          table: c.table,
           direction: c.direction,
           ante: c.ante,
           unit: c.unit,
@@ -116,27 +98,13 @@ export default function Setup({ onBack, onStart, replacing }: Props) {
       </section>
 
       <section>
-        <h2>자리</h2>
-        <Choice label="책상 모양" value={c.table} options={[['round', '원형'], ['square', '사각']]} onChange={(v) => patch({ table: v })} />
-        <div className={`preview ${c.table}`} role="img" aria-label="자리 배치 미리보기">
-          <div className="preview-phone">폰</div>
-          {preview.map((p, i) => (
-            <span key={i} style={{ transform: `translate(-50%, -50%) translate(${p.x}px, ${p.y}px)` }}>{nameOf(i)}</span>
-          ))}
-        </div>
-        <p className="hint">그림 아래쪽이 폰 아래쪽이에요. 아래에서 시작해 시계방향 순서로 적어 주세요.</p>
+        <h2>사람</h2>
+        <p className="hint">자리는 게임판에서 이름을 꾹 눌러 옮길 수 있어요.</p>
         <ol className="people">
           {c.names.map((name, i) => (
             <li key={i}>
-              <div className="person">
-                <input aria-label={`${i + 1}번 이름`} value={name} maxLength={6} placeholder={`${i + 1}번`} onChange={(e) => patch({ names: setAt(c.names, i, e.target.value) })} />
-                <button className="icon" aria-label={`${nameOf(i)} 앞 순서로`} disabled={i === 0} onClick={() => swap(i, i - 1)}>↑</button>
-                <button className="icon" aria-label={`${nameOf(i)} 뒤 순서로`} disabled={i === n - 1} onClick={() => swap(i, i + 1)}>↓</button>
-              </div>
+              <input aria-label={`${i + 1}번 이름`} value={name} maxLength={6} placeholder={`${i + 1}번`} onChange={(e) => patch({ names: setAt(c.names, i, e.target.value) })} />
               {!c.sameChips && <NumberField label="칩" value={c.chips[i]} onChange={(v) => patch({ chips: setAt(c.chips, i, v) })} />}
-              {c.table === 'square' && (
-                <Choice label="앉은 쪽" value={String(c.sides[i])} options={SIDE_NAMES.map((s, k): [string, string] => [String(k), s])} onChange={(v) => setSide(i, Number(v))} />
-              )}
             </li>
           ))}
         </ol>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { Game } from './engine';
+import { restore, type Game } from './engine';
 import Results from './Results';
 import Setup from './Setup';
 import Table from './Table';
-import { loadGame, saveGame, type Saved } from './storage';
+import { loadGame, loadSetup, saveGame, saveSetup, type Saved } from './storage';
 
 type View = 'home' | 'setup' | 'game';
 
@@ -15,6 +15,14 @@ export default function App() {
   const start = (game: Game) => {
     setSaved({ game, undo: [], ended: false });
     setView('game');
+  };
+
+  // 자리 이동은 되돌리기에 쌓지 않고, 다음 게임에서도 쓰도록 기억해 둔다.
+  const move = (game: Game) => {
+    setSaved((s) => s && { ...s, game });
+    const setup = loadSetup();
+    if (setup?.names.length !== game.players.length) return;
+    saveSetup({ ...setup, angles: setup.names.map((_, i) => game.players.find((p) => p.id === `p${i + 1}`)!.seatAngle) });
   };
 
   if (view === 'setup') return <Setup onBack={() => setView('home')} onStart={start} replacing={!!saved && !saved.ended} />;
@@ -34,7 +42,8 @@ export default function App() {
         game={saved.game}
         canUndo={saved.undo.length > 0}
         onChange={(game) => setSaved((s) => s && { ...s, game, undo: [...s.undo, s.game].slice(-30) })}
-        onUndo={() => setSaved((s) => (s?.undo.length ? { ...s, game: s.undo[s.undo.length - 1], undo: s.undo.slice(0, -1) } : s))}
+        onMove={move}
+        onUndo={() => setSaved((s) => (s?.undo.length ? { ...s, game: restore(s.undo[s.undo.length - 1], s.game), undo: s.undo.slice(0, -1) } : s))}
         onEnd={(game) => setSaved((s) => s && { game, undo: [], ended: true })}
         onHome={() => setView('home')}
       />

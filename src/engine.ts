@@ -1,6 +1,5 @@
 // 게임 규칙. 화면이나 저장소를 전혀 모르는 순수 함수만 둔다. (다같이 모드에서도 그대로 쓴다)
 
-export type TableShape = 'round' | 'square';
 export type Direction = 'cw' | 'ccw';
 export type FirstMethod = 'manual' | 'winner' | 'next' | 'random';
 
@@ -47,12 +46,11 @@ export type Game = {
   version: number;
   mode: 'solo' | 'room';
   hostId: string | null;
-  table: TableShape;
   direction: Direction;
   ante: number;
   unit: number;
   firstMethod: FirstMethod;
-  /** 배열 순서 = 시계방향 자리 순서 */
+  /** 항상 seatAngle 순서로 정렬한다. 배열 순서 = 시계방향 자리 순서 */
   players: Player[];
   hand: Hand | null;
   records: HandRecord[];
@@ -80,7 +78,7 @@ function check(ok: unknown, message: string): asserts ok {
 const next = (g: Game, patch: Partial<Game>): Game => ({ ...g, ...patch, version: g.version + 1 });
 
 export function createGame(
-  config: Pick<Game, 'mode' | 'hostId' | 'table' | 'direction' | 'ante' | 'unit'> & {
+  config: Pick<Game, 'mode' | 'hostId' | 'direction' | 'ante' | 'unit'> & {
     players: Omit<Player, 'bought'>[];
   },
 ): Game {
@@ -93,7 +91,7 @@ export function createGame(
     ...config,
     version: 0,
     firstMethod: 'manual',
-    players: config.players.map((p) => ({ ...p, bought: p.chips })),
+    players: config.players.map((p) => ({ ...p, bought: p.chips })).sort((a, b) => a.seatAngle - b.seatAngle),
     hand: null,
     records: [],
   };
@@ -354,6 +352,26 @@ function finish(g: Game, winners: string[][]): Game {
     records: [...g.records, record],
   };
 }
+
+/**
+ * 자리를 옮긴다. angles는 players와 같은 순서다. 배팅 순서가 바뀌는 이동은 판 사이에만 된다.
+ * 칩이나 차례는 그대로이므로 version은 올리지 않는다.
+ */
+export function moveSeats(g: Game, angles: number[]): Game {
+  const players = g.players.map((p, i) => ({ ...p, seatAngle: angles[i] })).sort((a, b) => a.seatAngle - b.seatAngle);
+  if (!betweenHands(g)) {
+    const at = players.findIndex((p) => p.id === g.players[0].id);
+    const same = g.players.every((p, i) => players[(at + i) % players.length].id === p.id);
+    check(same, '순서를 바꾸는 이동은 판이 끝난 뒤에 돼요.');
+  }
+  return { ...g, players };
+}
+
+/** 되돌리기는 칩과 차례만 되돌리고, 옮겨 둔 자리는 지금 그대로 둔다. */
+export const restore = (snapshot: Game, now: Game): Game => ({
+  ...snapshot,
+  players: now.players.map((p) => ({ ...playerOf(snapshot, p.id), seatAngle: p.seatAngle })),
+});
 
 /** 진행 중인 판을 없던 일로 하고 낸 칩을 돌려준다. */
 export function voidHand(g: Game): Game {

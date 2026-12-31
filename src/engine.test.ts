@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  act, addChips, betweenHands, computePots, createGame, goShowdown, nextRound, optionsFor, pickFirst, potTotal, settle, startHand,
+  act, addChips, betweenHands, computePots, createGame, goShowdown, nextRound, moveSeats, optionsFor, pickFirst, potTotal, restore, settle, startHand,
   voidHand, type Direction, type Game,
 } from './engine';
 
 const make = (chips: number[], opt: { ante?: number; unit?: number; direction?: Direction } = {}) =>
   createGame({
-    mode: 'solo', hostId: null, table: 'round', direction: opt.direction ?? 'cw', ante: opt.ante ?? 100, unit: opt.unit ?? 100,
-    players: chips.map((c, i) => ({ id: 'ABCDEFGHIJ'[i], name: 'ABCDEFGHIJ'[i], seatAngle: 0, chips: c })),
+    mode: 'solo', hostId: null, direction: opt.direction ?? 'cw', ante: opt.ante ?? 100, unit: opt.unit ?? 100,
+    players: chips.map((c, i) => ({ id: 'ABCDEFGHIJ'[i], name: 'ABCDEFGHIJ'[i], seatAngle: i * 30, chips: c })),
   });
 const chips = (g: Game) => g.players.map((p) => p.chips);
 const turn = (g: Game) => g.hand!.turnPlayerId;
@@ -110,6 +110,32 @@ describe('팟', () => {
     const g = startHand(make([50, 1000, 1000]), 'A');
     expect(g.hand!.states.A.status).toBe('allin');
     expect(turn(g)).toBe('B');
+  });
+});
+
+describe('자리 옮기기', () => {
+  const moveSeat = (g: Game, id: string, angle: number) => moveSeats(g, g.players.map((p) => (p.id === id ? angle : p.seatAngle)));
+  const ids = (g: Game) => g.players.map((p) => p.id).join('');
+  it('판 사이에는 자유롭게 옮기고 배팅 순서도 따라간다', () => {
+    const g = moveSeat(make([1000, 1000, 1000]), 'A', 45);
+    expect(ids(g)).toBe('BAC');
+    expect(turn(call(startHand(g, 'B')))).toBe('A');
+  });
+  it('판 중에는 순서가 그대로일 때만 옮긴다', () => {
+    const g = startHand(make([1000, 1000, 1000]), 'A');
+    expect(() => moveSeat(g, 'A', 45)).toThrow('판이 끝난 뒤');
+    expect(moveSeat(g, 'B', 50).players[1].seatAngle).toBe(50);
+    // 0도를 넘어가도 둘러앉은 순서가 같으면 된다
+    const w = moveSeat(g, 'A', 350);
+    expect(ids(w)).toBe('BCA');
+    expect(turn(call(w))).toBe('B');
+  });
+  it('되돌려도 옮긴 자리는 남는다', () => {
+    const before = startHand(make([1000, 1000]), 'A');
+    const now = moveSeat(raise(before, 300), 'B', 200);
+    const back = restore(before, now);
+    expect(chips(back)).toEqual([900, 900]);
+    expect(back.players[1].seatAngle).toBe(200);
   });
 });
 
